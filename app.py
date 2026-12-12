@@ -20,7 +20,7 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.environ.get("KHARCHA_DB_PATH", os.path.join(BASE_DIR, "kharcha.db"))
+DB_PATH = os.path.join(BASE_DIR, "kharcha.db")
 
 ADMIN_USERNAME = "admin"
 ADMIN_PASSWORD = "1234"
@@ -60,16 +60,25 @@ ACCOUNT_THEMES = [
     ("#0E7490", "Teal"),
 ]
 
-app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "kharcha-upi-budget-tracker-secret-2026")
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, "templates"),
+    static_folder=os.path.join(BASE_DIR, "static"),
+)
+app.secret_key = os.environ.get("SECRET_KEY", "kharcha-tracker-secret-2026")
+
+
+def get_db_connection():
+    db_file = DB_PATH or os.path.join(BASE_DIR, "kharcha.db")
+    conn = sqlite3.connect(db_file, timeout=15)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
 
 
 def get_db():
     if "db" not in g:
-        conn = sqlite3.connect(DB_PATH, timeout=15)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
-        g.db = conn
+        g.db = get_db_connection()
     return g.db
 
 
@@ -81,9 +90,8 @@ def close_db(exception=None):
 
 
 def init_db():
-    conn = sqlite3.connect(DB_PATH, timeout=15)
+    conn = get_db_connection()
     conn.execute("PRAGMA journal_mode = WAL")
-    conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(
         """
         CREATE TABLE IF NOT EXISTS users (
