@@ -1,0 +1,53 @@
+{% extends "mobile/base.html" %}
+
+{% block title %}Profile — Kharcha{% endblock %}
+
+{% block content %}
+<div class="card" style="text-align: center; padding: 24px 18px;">
+    <div style="width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, #10B981, #059669); color: #fff; font-size: 26px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
+        {{ user.full_name[0] | upper }}
+    </div>
+    <h2 style="font-size: 18px; font-weight: 800;">{{ user.full_name }}</h2>
+    <p style="font-size: 13px; color: var(--text-muted); margin-top: 2px;">@{{ user.username }}</p>
+    <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">{{ user.email }}</p>
+</div>
+
+<div class="card">
+    <div class="section-header" style="margin-bottom: 8px;">
+        <h2>Android &amp; Phone App</h2>
+        <span>PWA Ready</span>
+    </div>
+    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.45;">
+        Install Kharcha on your Android phone for full-screen standalone access synced with the central database.
+    </p>
+    <button type="button" id="profile-install-btn" class="btn-primary" onclick="window.triggerKharchaInstall()">
+        📲 Install App on Phone
+    </button>
+    <div id="install-status-note" class="install-help">
+        Tap <strong>Install App on Phone</strong> or open Chrome's <strong>⋮ → Install app</strong> when served over HTTPS / localhost.
+    </div>
+</div>
+
+<div class="card">
+    <div class="section-header" style="margin-bottom: 8px;">
+        <h2>Account Summary</h2>
+        <span>All-time</span>
+    </div>
+    <div class="breakdown-row">
+        <span>Total Logged Entries</span>
+        <strong>{{ stats.total_tx }}</strong>
+    </div>
+    <div class="breakdown-row">
+        <span>UPI Transactions</span>
+        <strong>{{ stats.upi_count }}</strong>
+    </div>
+    <div class="breakdown-row">
+        <span>All-Time Expenses</span>
+        <strong style="color: var(--coral);">{{ stats.all_time_expense | inr }}</strong>
+    </div>
+</div>
+
+<form method="post" action="{{ url_for('logout') }}">
+    <button type="submit" class="btn-danger-outline">Sign Out</button>
+</form>
+{% endblock %}

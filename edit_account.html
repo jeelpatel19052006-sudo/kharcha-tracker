@@ -1,0 +1,86 @@
+{% extends "mobile/base.html" %}
+
+{% block title %}Edit Account — Kharcha{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Edit Bank / UPI</h2>
+    <span>{{ acc.bank_name }}</span>
+</div>
+
+<div class="sheet-card">
+    <form method="post" action="{{ url_for('edit_account', account_id=acc.id) }}">
+        <div class="form-group">
+            <label class="form-label" for="bank_name">Bank / Wallet Name</label>
+            <select class="form-control" id="bank_name" name="bank_name" onchange="toggleCustomBank(this.value)" required>
+                {% for bank in bank_choices %}
+                <option value="{{ bank }}" {% if form.get('bank_name') == bank %}selected{% endif %}>{{ bank }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group" id="custom_bank_wrap" style="display: {% if form.get('bank_name') == 'Other' %}block{% else %}none{% endif %};">
+            <label class="form-label" for="custom_bank_name">Custom Bank / Wallet Name</label>
+            <input class="form-control" type="text" id="custom_bank_name" name="custom_bank_name"
+                   value="{{ form.get('custom_bank_name', '') }}" placeholder="e.g. Yes Bank, Jupiter">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="account_type">Account Type</label>
+            <select class="form-control" id="account_type" name="account_type" required>
+                {% for t in account_types %}
+                <option value="{{ t }}" {% if form.get('account_type') == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px;">
+            <div class="form-group">
+                <label class="form-label" for="upi_id">UPI ID (Optional)</label>
+                <input class="form-control" type="text" id="upi_id" name="upi_id"
+                       value="{{ form.get('upi_id', '') }}" placeholder="name@okhdfcbank">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="account_last4">Last 4 Digits</label>
+                <input class="form-control" type="text" id="account_last4" name="account_last4"
+                       maxlength="4" inputmode="numeric"
+                       value="{{ form.get('account_last4', '') }}" placeholder="4521">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="current_balance">Current Balance (₹)</label>
+            <input class="form-control" type="number" step="0.01" id="current_balance" name="current_balance"
+                   value="{{ form.get('current_balance', '0') }}" required>
+        </div>
+
+        <div class="form-group">
+            <span class="form-label">Card Color Theme</span>
+            <div class="theme-row">
+                {% for hex_code, label in account_themes %}
+                <label class="theme-opt">
+                    <input type="radio" name="color_theme" value="{{ hex_code }}"
+                           {% if form.get('color_theme', '#0F172A') == hex_code %}checked{% endif %}>
+                    <span><i class="theme-dot" style="background: {{ hex_code }};"></i>{{ label }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <button type="submit" class="btn-primary">Save Account Changes</button>
+        <a href="{{ url_for('accounts') }}" class="btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleCustomBank(val) {
+    const wrap = document.getElementById("custom_bank_wrap");
+    if (wrap) {
+        wrap.style.display = val === "Other" ? "block" : "none";
+    }
+}
+</script>
+{% endblock %}

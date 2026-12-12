@@ -1,0 +1,88 @@
+{% extends "mobile/base.html" %}
+
+{% block title %}Edit Kharcha — Kharcha{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Edit Entry</h2>
+    <span>#{{ tx.id }}</span>
+</div>
+
+<div class="sheet-card">
+    <form method="post" action="{{ url_for('edit_transaction', tx_id=tx.id) }}">
+        <div class="segmented" role="radiogroup" aria-label="Transaction Type">
+            <label>
+                <input type="radio" name="tx_type" value="Expense"
+                       {% if form.get('tx_type', 'Expense') == 'Expense' %}checked{% endif %}>
+                <span class="expense-opt">Expense</span>
+            </label>
+            <label>
+                <input type="radio" name="tx_type" value="Income"
+                       {% if form.get('tx_type') == 'Income' %}checked{% endif %}>
+                <span class="income-opt">Income</span>
+            </label>
+        </div>
+
+        <div class="amount-hero">
+            <span class="amount-currency">₹</span>
+            <input class="amount-input" type="number" step="0.01" min="0.01" name="amount"
+                   value="{{ form.get('amount', '') }}" placeholder="0" inputmode="decimal" required autofocus>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="account_id">Select Bank / UPI Account</label>
+            <select class="form-control" id="account_id" name="account_id">
+                <option value="">No Linked Bank / Wallet</option>
+                {% for acc in accounts %}
+                <option value="{{ acc.id }}"
+                        {% if (form.get('account_id')|string) == (acc.id|string) %}selected{% endif %}>
+                    {{ acc.bank_name }}{% if acc.upi_id %} ({{ acc.upi_id }}){% elif acc.account_last4 %} (•••• {{ acc.account_last4 }}){% endif %} — {{ acc.current_balance | inr }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <span class="form-label">Payment Mode</span>
+            <div class="chip-grid">
+                {% set mode_icons = {'Bank': '🏦', 'Cash': '💵', 'UPI': '⚡', 'Card': '💳'} %}
+                {% for mode in payment_modes %}
+                <label class="chip-option">
+                    <input type="radio" name="payment_mode" value="{{ mode }}"
+                           {% if form.get('payment_mode', 'UPI') == mode %}checked{% endif %}>
+                    <span>{{ mode_icons.get(mode, '💳') }} {{ mode }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="form-group">
+            <span class="form-label">Category</span>
+            <div class="cat-grid">
+                {% for cat in categories %}
+                <label class="cat-option">
+                    <input type="radio" name="category" value="{{ cat.name }}"
+                           {% if form.get('category') == cat.name %}checked{% endif %}>
+                    <span>{{ cat.icon }} {{ cat.name }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="tx_date">Date</label>
+            <input class="form-control" type="date" id="tx_date" name="tx_date"
+                   value="{{ form.get('tx_date', '') }}" required>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="note">Merchant / Note</label>
+            <input class="form-control" type="text" id="note" name="note"
+                   value="{{ form.get('note', '') }}" placeholder="e.g. Tapri Chai, Zepto, Metro...">
+        </div>
+
+        <button type="submit" class="btn-primary">Update Transaction</button>
+        <a href="{{ url_for('home') }}" class="btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,131 @@
+{% extends "mobile/base.html" %}
+
+{% block title %}Home — Kharcha{% endblock %}
+
+{% block content %}
+<section class="summary-card">
+    <div class="summary-top">
+        <div>
+            <div class="summary-label">Remaining Balance</div>
+            <div class="remaining-val {% if remaining_balance < 0 %}negative{% endif %}">
+                {{ remaining_balance | inr }}
+            </div>
+        </div>
+        <a href="{{ url_for('budget') }}" class="budget-pill">
+            {% if overall_budget > 0 %}Edit Budget{% else %}Set Budget{% endif %}
+        </a>
+    </div>
+
+    <div class="summary-metrics">
+        <div class="metric-box">
+            <span>Monthly Budget</span>
+            <strong class="budget-text">{{ overall_budget | inr }}</strong>
+        </div>
+        <div class="metric-box">
+            <span>Total Spent</span>
+            <strong class="spent-text">{{ total_spent | inr }}</strong>
+        </div>
+    </div>
+
+    <div class="progress-header">
+        <span>Budget Used</span>
+        <span>
+            {% if overall_budget > 0 %}
+                {{ spent_pct }}%
+                {% if bar_state == 'danger' %}· Over limit!{% elif bar_state == 'warning' %}· Near limit!{% endif %}
+            {% else %}
+                No budget set
+            {% endif %}
+        </span>
+    </div>
+    <div class="progress-track">
+        <div class="progress-fill {{ bar_state }}" style="width: {{ bar_pct }}%;"></div>
+    </div>
+
+    {% if total_income > 0 %}
+    <div class="income-chip-row">
+        <span>Income this month</span>
+        <strong>+{{ total_income | inr }}</strong>
+    </div>
+    {% endif %}
+</section>
+
+<div class="filter-row" role="tablist" aria-label="Payment mode filter">
+    <a href="{{ url_for('home', mode='All', account_id=account_filter, month=selected_month) }}"
+       class="filter-pill {% if mode_filter == 'All' %}active{% endif %}">All</a>
+    {% for mode in payment_modes %}
+    <a href="{{ url_for('home', mode=mode, account_id=account_filter, month=selected_month) }}"
+       class="filter-pill {% if mode_filter == mode %}active{% endif %}">
+        {{ mode }}
+    </a>
+    {% endfor %}
+</div>
+
+{% if accounts %}
+<form method="get" action="{{ url_for('home') }}" class="account-filter-wrap">
+    <input type="hidden" name="mode" value="{{ mode_filter }}">
+    <input type="hidden" name="month" value="{{ selected_month }}">
+    <select name="account_id" class="account-filter-select" aria-label="Filter by Bank or UPI Account" onchange="this.form.submit()">
+        <option value="all" {% if account_filter == 'all' %}selected{% endif %}>All Banks &amp; Wallets</option>
+        {% for acc in accounts %}
+        <option value="{{ acc.id }}" {% if account_filter == (acc.id | string) %}selected{% endif %}>
+            🏦 {{ acc.bank_name }}{% if acc.upi_id %} ({{ acc.upi_id }}){% endif %} · {{ acc.current_balance | inr }}
+        </option>
+        {% endfor %}
+    </select>
+</form>
+{% endif %}
+
+<div class="section-header">
+    <h2>Recent Transactions</h2>
+    <span>{{ transactions | length }} item{% if transactions | length != 1 %}s{% endif %}</span>
+</div>
+
+{% if transactions %}
+<div class="tx-list">
+    {% for tx in transactions %}
+    {% set cat_info = cat_map.get(tx.category, {'icon': '📦', 'color': '#64748B'}) %}
+    <article class="tx-card">
+        <div class="tx-icon" style="background: {{ cat_info.color }}1a;">
+            {{ cat_info.icon }}
+        </div>
+        <div class="tx-body">
+            <div class="tx-title">{{ tx.note if tx.note else tx.category }}</div>
+            <div class="tx-meta">
+                <span>{{ tx.category }}</span>
+                <span>·</span>
+                <span class="mode-badge {{ tx.payment_mode | replace(' ', '-') }}">{{ tx.payment_mode }}</span>
+                {% if tx.account_bank_name %}
+                <span class="bank-chip">
+                    🏦 {{ tx.account_bank_name }}{% if tx.account_upi_id %} · {{ tx.account_upi_id }}{% endif %}
+                </span>
+                {% endif %}
+                <span>·</span>
+                <span>{{ tx.tx_date | short_date }}</span>
+            </div>
+        </div>
+        <div class="tx-right">
+            <div class="tx-amount {{ tx.tx_type }}">
+                {% if tx.tx_type == 'Expense' %}-{% else %}+{% endif %}{{ tx.amount | inr }}
+            </div>
+            <div class="tx-actions">
+                <a href="{{ url_for('edit_transaction', tx_id=tx.id) }}"
+                   class="tx-action-btn tx-edit-btn" title="Edit transaction" aria-label="Edit transaction">✏️</a>
+                <form method="post" action="{{ url_for('delete_transaction', tx_id=tx.id) }}"
+                      onsubmit="return confirm('Delete this transaction?');" style="display: inline;">
+                    <button type="submit" class="tx-action-btn tx-delete-btn" title="Delete transaction" aria-label="Delete transaction">🗑️</button>
+                </form>
+            </div>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-emoji">🧾</div>
+    <h3>No transactions yet</h3>
+    <p>Tap + Add below to log your first UPI or cash kharcha for this month.</p>
+    <a href="{{ url_for('add_transaction') }}" class="btn-inline">+ Add Kharcha</a>
+</div>
+{% endif %}
+{% endblock %}

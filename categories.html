@@ -1,0 +1,87 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Category Manager — Kharcha Admin{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+    <div>
+        <h1>Expense Category Manager</h1>
+        <p>Categories added or removed here immediately update the mobile app.</p>
+    </div>
+    <div class="admin-badge">{{ categories | length }} active</div>
+</div>
+
+<div class="two-col">
+    <section class="panel-card">
+        <div class="panel-head">
+            <h2>Active Categories</h2>
+            <span>Used in Mobile + Add &amp; Budget Planner</span>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Icon</th>
+                        <th>Category Name</th>
+                        <th>Accent</th>
+                        <th>Transactions</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in categories %}
+                    <tr>
+                        <td style="font-size: 18px;">{{ c.icon }}</td>
+                        <td><strong>{{ c.name }}</strong></td>
+                        <td>
+                            <span style="display: inline-flex; align-items: center; gap: 6px;">
+                                <span style="width: 14px; height: 14px; border-radius: 4px; background: {{ c.color }}; display: inline-block;"></span>
+                                <code style="font-size: 12px;">{{ c.color }}</code>
+                            </span>
+                        </td>
+                        <td>{{ c.usage_count }}</td>
+                        <td>
+                            <form method="post" action="{{ url_for('admin_delete_category', cat_id=c.id) }}"
+                                  onsubmit="return confirm('Remove category {{ c.name }}?');">
+                                <input type="hidden" name="next" value="{{ url_for('admin_categories') }}">
+                                <button type="submit" class="btn-danger-sm">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel-card" style="align-self: start;">
+        <div class="panel-head">
+            <h2>Add New Category</h2>
+        </div>
+
+        <form method="post" action="{{ url_for('admin_add_category') }}">
+            <input type="hidden" name="next" value="{{ url_for('admin_categories') }}">
+
+            <div class="form-field">
+                <label for="cat_name">Category Name</label>
+                <input class="input" type="text" id="cat_name" name="name" placeholder="e.g. Subscriptions" required>
+            </div>
+
+            <div class="form-field">
+                <label for="cat_icon">Emoji Icon</label>
+                <input class="input" type="text" id="cat_icon" name="icon" value="📱" placeholder="e.g. 📱">
+            </div>
+
+            <div class="form-field">
+                <label for="cat_color">Chart &amp; Badge Color</label>
+                <input class="input" type="color" id="cat_color" name="color" value="#10B981" style="height: 42px; padding: 4px;">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 11px;">
+                + Add Category
+            </button>
+        </form>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,184 @@
+{% extends "mobile/base.html" %}
+
+{% block title %}Reports &amp; Analytics — Kharcha{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Spending Analytics</h2>
+    <span>{{ total_expense | inr }} spent</span>
+</div>
+
+<div class="card">
+    <div class="section-header" style="margin-bottom: 6px;">
+        <h2>Category Breakdown</h2>
+        <span>₹ &amp; %</span>
+    </div>
+
+    {% if category_breakdown %}
+    <div class="chart-wrap">
+        <canvas id="categoryDoughnutChart"></canvas>
+    </div>
+
+    <div>
+        {% for item in category_breakdown %}
+        <div class="breakdown-row">
+            <div class="breakdown-left">
+                <span class="dot" style="background: {{ item.color }};"></span>
+                <span>{{ item.icon }} <strong>{{ item.name }}</strong></span>
+            </div>
+            <div>
+                <strong>{{ item.amount | inr }}</strong>
+                <span style="color: var(--text-muted); font-size: 12px;">({{ item.pct }}%)</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state" style="margin-top: 10px;">
+        <div class="empty-emoji">📊</div>
+        <h3>No expenses to chart yet</h3>
+        <p>Log an expense in this month to view category &amp; UPI insights.</p>
+        <a href="{{ url_for('add_transaction') }}" class="btn-inline">+ Add Expense</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <div class="section-header" style="margin-bottom: 10px;">
+        <h2>Payment Mode Split</h2>
+        <span>{{ total_income | inr }} income</span>
+    </div>
+
+    <div class="split-grid" style="grid-template-columns: repeat(2, 1fr);">
+        {% for mode in payment_modes %}
+        {% set info = mode_totals[mode] %}
+        <div class="split-box">
+            <div class="mode-name">{{ mode }}</div>
+            <div class="mode-amt">{{ info.amount | inr }}</div>
+            <div class="mode-pct">{{ info.pct }}% · {{ info.count }} tx</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if total_expense > 0 %}
+    <div class="chart-wrap" style="height: 185px; margin-top: 14px; margin-bottom: 4px;">
+        <canvas id="paymentSplitChart"></canvas>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if category_breakdown %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof Chart === "undefined") {
+        return;
+    }
+
+    const catLabels = {{ category_breakdown | map(attribute='name') | list | tojson }};
+    const catValues = {{ category_breakdown | map(attribute='amount') | list | tojson }};
+    const catColors = {{ category_breakdown | map(attribute='color') | list | tojson }};
+    const catPcts = {{ category_breakdown | map(attribute='pct') | list | tojson }};
+
+    const doughnutCtx = document.getElementById("categoryDoughnutChart");
+    if (doughnutCtx) {
+        new Chart(doughnutCtx, {
+            type: "doughnut",
+            data: {
+                labels: catLabels,
+                datasets: [{
+                    data: catValues,
+                    backgroundColor: catColors,
+                    borderWidth: 2,
+                    borderColor: "#ffffff",
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "64%",
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                const val = Number(ctx.raw || 0).toLocaleString("en-IN");
+                                const pct = catPcts[ctx.dataIndex];
+                                return ` ₹${val} (${pct}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    const splitCtx = document.getElementById("paymentSplitChart");
+    if (splitCtx) {
+        const modeLabels = {{ payment_modes | tojson }};
+        const modeAmounts = [
+            {% for mode in payment_modes %}
+            {{ mode_totals[mode]['amount'] }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+        const modePcts = [
+            {% for mode in payment_modes %}
+            {{ mode_totals[mode]['pct'] }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+        new Chart(splitCtx, {
+            type: "bar",
+            data: {
+                labels: modeLabels,
+                datasets: [{
+                    label: "Spent (₹)",
+                    data: modeAmounts,
+                    backgroundColor: ["#6366F1", "#F59E0B", "#10B981", "#3B82F6"],
+                    borderRadius: 10,
+                    barThickness: 30
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                const val = Number(ctx.raw || 0).toLocaleString("en-IN");
+                                const pct = modePcts[ctx.dataIndex];
+                                return ` ₹${val} (${pct}%)`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: "#F1F5F9" },
+                        ticks: {
+                            callback: function (v) { return "₹" + v; },
+                            font: { size: 11 }
+                        }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: { size: 10 } }
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

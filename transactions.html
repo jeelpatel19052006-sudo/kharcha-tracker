@@ -1,0 +1,105 @@
+{% extends "admin/base.html" %}
+
+{% block title %}All Transactions — Kharcha Admin{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+    <div>
+        <h1>Global Transactions Monitor</h1>
+        <p>Search and filter every transaction recorded across all users and linked banks.</p>
+    </div>
+    <div class="admin-badge">{{ transactions | length }} record{% if transactions | length != 1 %}s{% endif %}</div>
+</div>
+
+<section class="panel-card">
+    <form method="get" action="{{ url_for('admin_transactions') }}" class="toolbar">
+        <input class="input" type="text" name="q" value="{{ q }}" placeholder="Search username, bank, category, or note..." style="flex: 1; min-width: 220px;">
+        <select class="select" name="tx_type">
+            {% for t in ['All', 'Expense', 'Income'] %}
+            <option value="{{ t }}" {% if tx_type == t %}selected{% endif %}>Type: {{ t }}</option>
+            {% endfor %}
+        </select>
+        <select class="select" name="mode">
+            <option value="All" {% if mode == 'All' %}selected{% endif %}>Mode: All</option>
+            {% for m in payment_modes %}
+            <option value="{{ m }}" {% if mode == m %}selected{% endif %}>Mode: {{ m }}</option>
+            {% endfor %}
+        </select>
+        <select class="select" name="category">
+            <option value="All">All Categories</option>
+            {% for c in categories %}
+            <option value="{{ c.name }}" {% if category == c.name %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-dark">Apply</button>
+        {% if q or mode != 'All' or category != 'All' or tx_type != 'All' %}
+        <a href="{{ url_for('admin_transactions') }}" class="btn btn-ghost">Reset</a>
+        {% endif %}
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>User</th>
+                    <th>Amount</th>
+                    <th>Type</th>
+                    <th>Bank / UPI</th>
+                    <th>Category</th>
+                    <th>Payment Mode</th>
+                    <th>Date</th>
+                    <th>Note</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in transactions %}
+                <tr>
+                    <td>#{{ tx.id }}</td>
+                    <td>
+                        <strong>{{ tx.full_name }}</strong>
+                        <span style="color: var(--text-muted); font-size: 12px;">(@{{ tx.username }})</span>
+                    </td>
+                    <td><strong>{{ tx.amount | inr }}</strong></td>
+                    <td><span class="pill {{ tx.tx_type }}">{{ tx.tx_type }}</span></td>
+                    <td>
+                        {% if tx.account_bank_name %}
+                        <strong>{{ tx.account_bank_name }}</strong>
+                        {% if tx.account_upi_id %}
+                        <div style="font-size: 11px; color: var(--text-muted);">{{ tx.account_upi_id | mask_upi }}</div>
+                        {% elif tx.account_last4 %}
+                        <div style="font-size: 11px; color: var(--text-muted);">•••• {{ tx.account_last4 }}</div>
+                        {% endif %}
+                        {% else %}
+                        <span style="color: var(--text-muted);">—</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ tx.category }}</td>
+                    <td><span class="pill {{ tx.payment_mode | replace(' ', '-') }}">{{ tx.payment_mode }}</span></td>
+                    <td>{{ tx.tx_date | short_date }}</td>
+                    <td style="color: var(--text-muted);">{{ tx.note or '—' }}</td>
+                    <td>
+                        <div class="action-group">
+                            <a href="{{ url_for('admin_edit_transaction', tx_id=tx.id, next=url_for('admin_transactions')) }}"
+                               class="btn-edit-sm">Edit</a>
+                            <form method="post" action="{{ url_for('admin_delete_transaction', tx_id=tx.id) }}"
+                                  onsubmit="return confirm('Delete this transaction?');" style="display: inline;">
+                                <input type="hidden" name="next" value="{{ url_for('admin_transactions') }}">
+                                <button type="submit" class="btn-danger-sm">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 28px;">
+                        No transactions found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

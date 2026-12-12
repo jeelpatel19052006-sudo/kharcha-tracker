@@ -1,0 +1,68 @@
+{% extends "admin/base.html" %}
+
+{% block title %}All Users — Kharcha Admin{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+    <div>
+        <h1>All Registered Users</h1>
+        <p>Manage user accounts, view bank summaries &amp; transaction totals, or remove accounts.</p>
+    </div>
+    <div class="admin-badge">{{ users | length }} user{% if users | length != 1 %}s{% endif %}</div>
+</div>
+
+<section class="panel-card">
+    <form method="get" action="{{ url_for('admin_users') }}" class="toolbar">
+        <input class="input" type="text" name="q" value="{{ q }}" placeholder="Search by name, username, or email..." style="flex: 1; max-width: 340px;">
+        <button type="submit" class="btn btn-dark">Search</button>
+        {% if q %}
+        <a href="{{ url_for('admin_users') }}" class="btn btn-ghost">Reset</a>
+        {% endif %}
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Full Name</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Linked Banks</th>
+                    <th>Net Balance</th>
+                    <th>Transactions</th>
+                    <th>Total Expenses</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>#{{ u.id }}</td>
+                    <td><strong>{{ u.full_name }}</strong></td>
+                    <td>@{{ u.username }}</td>
+                    <td>{{ u.email }}</td>
+                    <td>{{ u.account_count }}</td>
+                    <td><strong>{{ u.net_balance | inr }}</strong></td>
+                    <td>{{ u.tx_count }}</td>
+                    <td><strong>{{ u.total_spent | inr }}</strong></td>
+                    <td>
+                        <form method="post" action="{{ url_for('admin_delete_user', user_id=u.id) }}"
+                              onsubmit="return confirm('Delete user @{{ u.username }} and all their data?');">
+                            <input type="hidden" name="next" value="{{ url_for('admin_users') }}">
+                            <button type="submit" class="btn-danger-sm">Delete User</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 28px;">
+                        No users found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

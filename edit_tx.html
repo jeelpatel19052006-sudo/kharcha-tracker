@@ -1,0 +1,86 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Edit Transaction #{{ tx.id }} — Kharcha Admin{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+    <div>
+        <h1>Edit Transaction #{{ tx.id }}</h1>
+        <p>User: <strong>{{ tx.full_name }}</strong> (@{{ tx.username }})</p>
+    </div>
+    <a href="{{ next_url }}" class="btn btn-ghost">← Back</a>
+</div>
+
+<section class="panel-card" style="max-width: 620px;">
+    <form method="post" action="{{ url_for('admin_edit_transaction', tx_id=tx.id) }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+
+        <div class="form-field">
+            <label for="amount">Amount (₹)</label>
+            <input class="input" type="number" step="0.01" min="0.01" id="amount" name="amount"
+                   value="{{ form.get('amount', '') }}" required>
+        </div>
+
+        <div class="form-field">
+            <label for="account_id">Linked Bank / UPI Account</label>
+            <select class="select" id="account_id" name="account_id" style="width: 100%;">
+                <option value="">No Linked Bank / Wallet</option>
+                {% for acc in user_accounts %}
+                <option value="{{ acc.id }}" {% if (form.get('account_id')|string) == (acc.id|string) %}selected{% endif %}>
+                    {{ acc.bank_name }}{% if acc.upi_id %} ({{ acc.upi_id | mask_upi }}){% elif acc.account_last4 %} (•••• {{ acc.account_last4 }}){% endif %} — {{ acc.current_balance | inr }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;">
+            <div class="form-field">
+                <label for="tx_type">Type</label>
+                <select class="select" id="tx_type" name="tx_type" style="width: 100%;">
+                    <option value="Expense" {% if form.get('tx_type') == 'Expense' %}selected{% endif %}>Expense</option>
+                    <option value="Income" {% if form.get('tx_type') == 'Income' %}selected{% endif %}>Income</option>
+                </select>
+            </div>
+
+            <div class="form-field">
+                <label for="payment_mode">Payment Mode</label>
+                <select class="select" id="payment_mode" name="payment_mode" style="width: 100%;">
+                    {% for m in payment_modes %}
+                    <option value="{{ m }}" {% if form.get('payment_mode') == m %}selected{% endif %}>{{ m }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;">
+            <div class="form-field">
+                <label for="category">Category</label>
+                <select class="select" id="category" name="category" style="width: 100%;">
+                    {% for c in categories %}
+                    <option value="{{ c.name }}" {% if form.get('category') == c.name %}selected{% endif %}>
+                        {{ c.icon }} {{ c.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-field">
+                <label for="tx_date">Date</label>
+                <input class="input" type="date" id="tx_date" name="tx_date"
+                       value="{{ form.get('tx_date', '') }}" required>
+            </div>
+        </div>
+
+        <div class="form-field">
+            <label for="note">Merchant / Note</label>
+            <input class="input" type="text" id="note" name="note"
+                   value="{{ form.get('note', '') }}" placeholder="Optional merchant or description">
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 18px;">
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+            <a href="{{ next_url }}" class="btn btn-ghost">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

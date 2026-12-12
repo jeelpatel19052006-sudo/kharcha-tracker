@@ -1,0 +1,359 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Admin Dashboard — Kharcha{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+    <div>
+        <h1>Platform Overview</h1>
+        <p>Real-time metrics across registered users, UPI/cash kharcha, banks, and monthly budgets.</p>
+    </div>
+    <div class="sync-bar">
+        <span class="sync-pill" id="sync-status-pill">
+            <span class="sync-dot"></span>
+            <span id="sync-status-text">Live Sync · <span id="sync-time">Ready</span></span>
+        </span>
+        <label class="sync-toggle">
+            <input type="checkbox" id="auto-sync-toggle" checked>
+            Auto-Sync (5s)
+        </label>
+        <button type="button" class="btn btn-dark" onclick="syncAdminDashboard(true)">🔄 Refresh / Sync</button>
+        <div class="admin-badge">Signed in as <strong>admin</strong></div>
+    </div>
+</div>
+
+<section class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Total Registered Users</div>
+        <div class="kpi-value" id="kpi-total-users">{{ kpis.total_users }}</div>
+        <div class="kpi-sub">Active SQLite accounts</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Total Tracked Expenses</div>
+        <div class="kpi-value" id="kpi-total-expenses">{{ kpis.total_expenses | inr }}</div>
+        <div class="kpi-sub">Across all users</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Total UPI Transactions</div>
+        <div class="kpi-value" id="kpi-upi-count">{{ kpis.upi_count }}</div>
+        <div class="kpi-sub" id="kpi-mode-breakdown">
+            Bank: {{ kpis.mode_counts['Bank'] }} · Cash: {{ kpis.mode_counts['Cash'] }} · Card: {{ kpis.mode_counts['Card'] }}
+        </div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Average Monthly Budget</div>
+        <div class="kpi-value" id="kpi-avg-budget">{{ kpis.avg_budget | inr }}</div>
+        <div class="kpi-sub">Configured monthly limits</div>
+    </div>
+</section>
+
+<div class="two-col">
+    <section class="panel-card">
+        <div class="panel-head">
+            <h2>User Management</h2>
+            <a href="{{ url_for('admin_users') }}" class="btn btn-ghost">Full View →</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Banks</th>
+                        <th>Net Balance</th>
+                        <th>Tx</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td>
+                            <strong>{{ u.full_name }}</strong>
+                            <div style="font-size: 11px; color: var(--text-muted);">@{{ u.username }} · {{ u.email }}</div>
+                        </td>
+                        <td>{{ u.account_count }}</td>
+                        <td><strong>{{ u.net_balance | inr }}</strong></td>
+                        <td><strong>{{ u.tx_count }}</strong></td>
+                        <td>
+                            <form method="post" action="{{ url_for('admin_delete_user', user_id=u.id) }}"
+                                  onsubmit="return confirm('Delete user @{{ u.username }} and all their data?');">
+                                <input type="hidden" name="next" value="{{ url_for('admin_dashboard') }}">
+                                <button type="submit" class="btn-danger-sm">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">
+                            No registered users yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel-card">
+        <div class="panel-head">
+            <h2>Category Manager</h2>
+            <a href="{{ url_for('admin_categories') }}" class="btn btn-ghost">Manage →</a>
+        </div>
+
+        <form method="post" action="{{ url_for('admin_add_category') }}" class="toolbar" style="margin-bottom: 14px;">
+            <input type="hidden" name="next" value="{{ url_for('admin_dashboard') }}">
+            <input class="input" type="text" name="name" placeholder="New category name" required style="flex: 1; min-width: 140px;">
+            <input class="input" type="text" name="icon" value="🏷️" placeholder="Emoji" style="width: 62px; text-align: center;">
+            <input class="input" type="color" name="color" value="#10B981" style="width: 46px; padding: 4px; height: 38px;">
+            <button type="submit" class="btn btn-primary">+ Add</button>
+        </form>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Entries</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in categories %}
+                    <tr>
+                        <td>
+                            <span style="display: inline-flex; align-items: center; gap: 8px;">
+                                <span>{{ c.icon }}</span>
+                                <strong>{{ c.name }}</strong>
+                            </span>
+                        </td>
+                        <td>{{ c.usage_count }}</td>
+                        <td>
+                            <form method="post" action="{{ url_for('admin_delete_category', cat_id=c.id) }}"
+                                  onsubmit="return confirm('Remove category {{ c.name }}?');">
+                                <input type="hidden" name="next" value="{{ url_for('admin_dashboard') }}">
+                                <button type="submit" class="btn-danger-sm">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<section class="panel-card">
+    <div class="panel-head">
+        <h2>User Banks &amp; Wallets</h2>
+        <a href="{{ url_for('admin_accounts') }}" class="btn btn-ghost">Full View →</a>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Bank / Wallet</th>
+                    <th>Type</th>
+                    <th>Masked Details</th>
+                    <th>Balance</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for acc in accounts[:8] %}
+                <tr>
+                    <td><strong>{{ acc.full_name }}</strong> <span style="color: var(--text-muted); font-size: 12px;">(@{{ acc.username }})</span></td>
+                    <td><strong>{{ acc.bank_name }}</strong></td>
+                    <td>{{ acc.account_type }}</td>
+                    <td style="color: var(--text-muted); font-size: 12px;">
+                        {% if acc.upi_id %}{{ acc.upi_id | mask_upi }}{% endif %}
+                        {% if acc.account_last4 %} •••• {{ acc.account_last4 }}{% endif %}
+                        {% if not acc.upi_id and not acc.account_last4 %}—{% endif %}
+                    </td>
+                    <td><strong>{{ acc.current_balance | inr }}</strong></td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">No linked bank accounts yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel-card">
+    <div class="panel-head">
+        <h2>Global Transactions Monitor</h2>
+        <a href="{{ url_for('admin_transactions') }}" class="btn btn-ghost">Full Table →</a>
+    </div>
+
+    <form method="get" action="{{ url_for('admin_dashboard') }}" class="toolbar">
+        <input class="input" type="text" name="q" value="{{ q }}" placeholder="Search user, bank, category, or note..." style="flex: 1; min-width: 220px;">
+        <select class="select" name="mode">
+            <option value="All" {% if mode == 'All' %}selected{% endif %}>Mode: All</option>
+            {% for m in payment_modes %}
+            <option value="{{ m }}" {% if mode == m %}selected{% endif %}>Mode: {{ m }}</option>
+            {% endfor %}
+        </select>
+        <select class="select" name="category">
+            <option value="All">All Categories</option>
+            {% for c in categories %}
+            <option value="{{ c.name }}" {% if category == c.name %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-dark">Filter</button>
+        {% if q or mode != 'All' or category != 'All' %}
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-ghost">Reset</a>
+        {% endif %}
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Amount</th>
+                    <th>Type</th>
+                    <th>Bank / UPI</th>
+                    <th>Category</th>
+                    <th>Mode</th>
+                    <th>Date</th>
+                    <th>Note</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="admin-tx-tbody">
+                {% for tx in transactions %}
+                <tr>
+                    <td>
+                        <strong>{{ tx.full_name }}</strong>
+                        <span style="color: var(--text-muted); font-size: 12px;">(@{{ tx.username }})</span>
+                    </td>
+                    <td><strong>{{ tx.amount | inr }}</strong></td>
+                    <td><span class="pill {{ tx.tx_type }}">{{ tx.tx_type }}</span></td>
+                    <td>
+                        {% if tx.account_bank_name %}
+                        <strong>{{ tx.account_bank_name }}</strong>
+                        {% if tx.account_upi_id %}
+                        <div style="font-size: 11px; color: var(--text-muted);">{{ tx.account_upi_id | mask_upi }}</div>
+                        {% elif tx.account_last4 %}
+                        <div style="font-size: 11px; color: var(--text-muted);">•••• {{ tx.account_last4 }}</div>
+                        {% endif %}
+                        {% else %}
+                        <span style="color: var(--text-muted);">—</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ tx.category }}</td>
+                    <td><span class="pill {{ tx.payment_mode | replace(' ', '-') }}">{{ tx.payment_mode }}</span></td>
+                    <td>{{ tx.tx_date | short_date }}</td>
+                    <td style="color: var(--text-muted);">{{ tx.note or '—' }}</td>
+                    <td>
+                        <div class="action-group">
+                            <a href="{{ url_for('admin_edit_transaction', tx_id=tx.id, next=url_for('admin_dashboard')) }}"
+                               class="btn-edit-sm">Edit</a>
+                            <form method="post" action="{{ url_for('admin_delete_transaction', tx_id=tx.id) }}"
+                                  onsubmit="return confirm('Delete this transaction?');" style="display: inline;">
+                                <input type="hidden" name="next" value="{{ url_for('admin_dashboard') }}">
+                                <button type="submit" class="btn-danger-sm">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 24px;">
+                        No transactions match the current filter.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<script>
+(function () {
+    const hasFilter = {{ 'true' if (q or mode != 'All' or category != 'All') else 'false' }};
+    const toggle = document.getElementById("auto-sync-toggle");
+    const syncTimeEl = document.getElementById("sync-time");
+
+    function esc(str) {
+        const div = document.createElement("div");
+        div.textContent = str == null ? "" : String(str);
+        return div.innerHTML;
+    }
+
+    function renderTxRows(rows) {
+        const tbody = document.getElementById("admin-tx-tbody");
+        if (!tbody || hasFilter) return;
+        if (!rows || rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 24px;">No transactions recorded yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.map(function (tx) {
+            let bankHtml = '<span style="color: var(--text-muted);">—</span>';
+            if (tx.account_bank_name) {
+                let sub = "";
+                if (tx.account_upi_masked) {
+                    sub = '<div style="font-size: 11px; color: var(--text-muted);">' + esc(tx.account_upi_masked) + '</div>';
+                } else if (tx.account_last4) {
+                    sub = '<div style="font-size: 11px; color: var(--text-muted);">•••• ' + esc(tx.account_last4) + '</div>';
+                }
+                bankHtml = '<strong>' + esc(tx.account_bank_name) + '</strong>' + sub;
+            }
+            const editUrl = '/admin/edit_tx/' + encodeURIComponent(tx.id) + '?next=' + encodeURIComponent('/admin/dashboard');
+            const delUrl = '/admin/delete_tx/' + encodeURIComponent(tx.id);
+            return '<tr>' +
+                '<td><strong>' + esc(tx.full_name) + '</strong> <span style="color: var(--text-muted); font-size: 12px;">(@' + esc(tx.username) + ')</span></td>' +
+                '<td><strong>' + esc(tx.amount_formatted) + '</strong></td>' +
+                '<td><span class="pill ' + esc(tx.tx_type) + '">' + esc(tx.tx_type) + '</span></td>' +
+                '<td>' + bankHtml + '</td>' +
+                '<td>' + esc(tx.category) + '</td>' +
+                '<td><span class="pill ' + esc(tx.payment_mode) + '">' + esc(tx.payment_mode) + '</span></td>' +
+                '<td>' + esc(tx.tx_date_formatted) + '</td>' +
+                '<td style="color: var(--text-muted);">' + (tx.note ? esc(tx.note) : '—') + '</td>' +
+                '<td><div class="action-group">' +
+                '<a href="' + editUrl + '" class="btn-edit-sm">Edit</a>' +
+                '<form method="post" action="' + delUrl + '" onsubmit="return confirm(\'Delete this transaction?\');" style="display: inline;">' +
+                '<input type="hidden" name="next" value="/admin/dashboard">' +
+                '<button type="submit" class="btn-danger-sm">Delete</button>' +
+                '</form></div></td>' +
+                '</tr>';
+        }).join("");
+    }
+
+    window.syncAdminDashboard = async function (manual) {
+        try {
+            const res = await fetch("/api/admin/latest", { credentials: "same-origin", cache: "no-store" });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.kpis) {
+                document.getElementById("kpi-total-users").textContent = data.kpis.total_users;
+                document.getElementById("kpi-total-expenses").textContent = data.kpis.total_expenses_formatted;
+                document.getElementById("kpi-upi-count").textContent = data.kpis.upi_count;
+                const mc = data.kpis.mode_counts || {};
+                document.getElementById("kpi-mode-breakdown").textContent =
+                    "Bank: " + (mc.Bank || 0) + " · Cash: " + (mc.Cash || 0) + " · Card: " + (mc.Card || 0);
+                document.getElementById("kpi-avg-budget").textContent = data.kpis.avg_budget_formatted;
+            }
+            if (manual && hasFilter) {
+                window.location.reload();
+                return;
+            }
+            renderTxRows(data.transactions);
+            if (syncTimeEl && data.synced_at) {
+                syncTimeEl.textContent = data.synced_at;
+            }
+        } catch (err) {
+            if (syncTimeEl) syncTimeEl.textContent = "Offline";
+        }
+    };
+
+    setInterval(function () {
+        if (toggle && toggle.checked) {
+            window.syncAdminDashboard(false);
+        }
+    }, 5000);
+})();
+</script>
+{% endblock %}

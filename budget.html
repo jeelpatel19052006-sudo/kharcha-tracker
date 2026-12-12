@@ -1,0 +1,65 @@
+{% extends "mobile/base.html" %}
+
+{% block title %}Monthly Budget — Kharcha{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Monthly Budget Planner</h2>
+    <span>{{ total_spent | inr }} spent</span>
+</div>
+
+<form method="post" action="{{ url_for('budget') }}">
+    <div class="card">
+        <label class="form-label" for="overall_limit">Overall Monthly Budget Limit (₹)</label>
+        <div class="amount-hero" style="margin-bottom: 8px; padding: 10px 14px;">
+            <span class="amount-currency" style="font-size: 22px;">₹</span>
+            <input class="amount-input" style="font-size: 24px;" type="number" step="1" min="0"
+                   id="overall_limit" name="overall_limit"
+                   value="{{ overall_limit | int if overall_limit else '' }}" placeholder="e.g. 15000">
+        </div>
+        <p style="font-size: 12px; color: var(--text-muted);">
+            Your home screen progress bar turns orange at 80% and red when it crosses 100%.
+        </p>
+    </div>
+
+    <div class="card">
+        <div class="section-header" style="margin-bottom: 8px;">
+            <h2>Category-Wise Limits</h2>
+            <span>Optional (₹)</span>
+        </div>
+
+        {% for item in category_items %}
+        <div class="cat-budget-item">
+            <div class="cat-budget-top">
+                <div class="cat-budget-name">
+                    <span>{{ item.icon }}</span>
+                    <span>{{ item.name }}</span>
+                </div>
+                <input class="cat-limit-input" type="number" step="1" min="0"
+                       name="cat_limit_{{ item.id }}"
+                       value="{{ item.limit | int if item.limit else '' }}"
+                       placeholder="₹ Limit">
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted);">
+                <span>Spent: {{ item.spent | inr }}</span>
+                <span>
+                    {% if item.limit > 0 %}
+                        {{ item.pct }}% of {{ item.limit | inr }}
+                    {% else %}
+                        No limit set
+                    {% endif %}
+                </span>
+            </div>
+            {% if item.limit > 0 %}
+            <div class="mini-track">
+                <div class="mini-fill {% if item.pct >= 100 %}danger{% elif item.pct >= 80 %}warning{% endif %}"
+                     style="width: {{ item.bar_pct }}%;"></div>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <button type="submit" class="btn-primary">Save Monthly Budget</button>
+</form>
+{% endblock %}
